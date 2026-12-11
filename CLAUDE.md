@@ -17,6 +17,9 @@ A toy stochastic model of context drift in agent loops. FIFO window length L; ea
 - Output goal: a Medium post and a GitHub repo, ideally hosted on GitHub Pages (docs/index.md).
 - Name (2026-12-12): "context drift" everywhere (repo tevops/agent-context-drift). Keep "context rot" ONLY where citing the term (Chroma 2025), so searches for it still find the work.
 - User wants the COMPLETE LaTeX re-exported whenever the model changes (paper/model.tex), not diffs.
+- p(0) = q0 = 0.95 is based on BullshitBench v2 (best frontier models ~90-95% clear pushback, checked 2026-12-12). Cited in docs, paper Sec. 2 and kappa_regimes.py as a PROXY: the benchmark measures single-prompt pushback, not in-loop recovery; keep that caveat.
+- Licence: none for now (all rights reserved). Credit as GitHub handle "tevops" only, no real name (CITATION.cff).
+- Real repo is ~/Desktop/agent-context-drift; ~/Desktop/agent-context-rot is the stale original (its .venv is still used for local Python).
 
 ## Honest positioning (keep in any write-up)
 Compounding error is old (imitation learning). Markov language around hallucination exists: Wu et al. 2024 (arXiv 2410.20340) is an absorbing-chain DECODING method, not an error-dynamics model; closest neighbours are Singh & Pawar 2026 (arXiv 2608.14588) and Jamshidi et al. 2026 (arXiv 2606.07937), both on propagation between agents. Possibly less covered: bounded-vs-unbounded metric comparison, the (decay, L) phase boundary, the three-operator split. Needs empirical grounding to be a contribution. Citations in docs/index.md were checked on 2026-12-12 (links included).

@@ -4,7 +4,9 @@ from collections.abc import Callable
 
 from model import simulate_kappa_chain
 
-P0 = 0.95  # P(good draw | perfect window)
+# P(good draw | perfect window). Proxy from BullshitBench v2, where the best frontier
+# models push back on ~90-95% of nonsense prompts (https://github.com/petergpt/bullshit-benchmark).
+P0 = 0.95
 T = 20000
 
 

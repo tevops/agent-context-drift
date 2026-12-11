@@ -43,7 +43,7 @@ Recovery function $p(\kappa):=P(X_t \text{ reduces severity}\mid\kappa_t=\kappa)
 \kappa_t+1 & \text{w.p. } 1-p(\kappa_t)
 \end{cases}
 \]
-Two governing endpoints: $p(0)$ (recovery odds from a perfect window) and $p_{\min}:=\lim_{\kappa\to\infty}p(\kappa)$ (worst-case competence). Let $r(\kappa):=\frac{1-p(\kappa)}{p(\kappa)}$. Positive recurrence (stationary distribution exists) iff
+Two governing endpoints: $p(0)$ (recovery odds from a perfect window) and $p_{\min}:=\lim_{\kappa\to\infty}p(\kappa)$ (worst-case competence). In simulations we take $p(0)=0.95$, a proxy from BullshitBench v2 (Gostev; \texttt{github.com/petergpt/bullshit-benchmark}), on which the best frontier models push back on about 90--95\% of nonsense prompts. The benchmark scores single prompts with false premises, i.e.\ pushback rather than in-loop recovery, so this sets an order of magnitude, not a measured $p(0)$. Let $r(\kappa):=\frac{1-p(\kappa)}{p(\kappa)}$. Positive recurrence (stationary distribution exists) iff
 \[
 \sum_{\kappa=0}^{\infty}\prod_{j=0}^{\kappa} r(j) < \infty,
 \]
@@ -86,7 +86,7 @@ Because $\{0,\dots,L-1\}$ is finite, any irreducible induced chain (i.e. $q(b)\i
 
 \section*{5. Simulation: parametrized recovery curve}
 
-Take $q(b)=q_0\cdot\text{decay}^{\,b}$. On a correct draw ($X_t=\max W_t+1$) no new break is introduced; on an incorrect draw, $X_t=\max W_t + \text{jump}$, jump $\sim\text{Unif}\{2,\dots,5\}$, introducing a break. Two illustrative parameterizations ($L=8$, $q_0=0.95$, $T=30000$, seeds 1 and 2; seed-to-seed spread in mean $b$ is about $\pm0.07$):
+Take $q(b)=q_0\cdot\text{decay}^{\,b}$. On a correct draw ($X_t=\max W_t+1$) no new break is introduced; on an incorrect draw, $X_t=\max W_t + \text{jump}$, jump $\sim\text{Unif}\{2,\dots,5\}$, introducing a break. Two illustrative parameterizations ($L=8$, $q_0=0.95$ as in Sec.\ 2, $T=30000$, seeds 1 and 2; seed-to-seed spread in mean $b$ is about $\pm0.07$):
 
 \begin{center}
 \begin{tabular}{lcc}
@@ -110,7 +110,7 @@ Order parameter $\Psi := \langle b\rangle_{\pi}/(L-1) \in[0,1]$ (0 = fully healt
 \includegraphics[width=0.85\textwidth]{../figures/phase_diagram.png}
 \end{center}
 
-The phase boundary ($\Psi\approx0.5$) shifts right as $L$ grows: longer windows tolerate a slower-decaying recovery curve before saturating, since more states must be traversed to reach the ceiling $b=L-1$. This is the bounded-metric analogue of the $p_{\min}$ vs.\ $\tfrac12$ threshold in Metric I, except here it is a two-dimensional boundary in $(\text{decay}, L)$ rather than a single critical value, and it marks a shift in \emph{where stationary mass concentrates}, not an existence/non-existence transition.
+The phase boundary ($\Psi\approx0.5$) shifts right as $L$ grows: at a fixed recovery curve, longer windows saturate (e.g.\ at decay $0.82$, $\Psi=0.10, 0.34, 0.84$ for $L=4, 8, 12$), so they need a slower-decaying curve to stay healthy. A longer window can hold more breaks, and since $q$ depends on the absolute count $b$, each additional break held lowers the odds of a good draw further. This is the bounded-metric analogue of the $p_{\min}$ vs.\ $\tfrac12$ threshold in Metric I, except here it is a two-dimensional boundary in $(\text{decay}, L)$ rather than a single critical value, and it marks a shift in \emph{where stationary mass concentrates}, not an existence/non-existence transition.
 
 \section*{7. Starting-point independence (ergodicity)}
 
@@ -189,7 +189,7 @@ P(z):=L z^{L}-\lambda\sum_{k=0}^{L-1}z^{k}=0 .
 (iii) $g=L+1$, so $c=-1$: $P(z)=L\sum_{k=0}^{L}z^k=L\,\frac{z^{L+1}-1}{z-1}$.
 (iv) $g>L+1$, so $c=-a$ with $a>1$: the product of the roots of $z^L+a\sum_{k<L}z^k$ has modulus $a>1$, so some root lies outside the unit circle. $\square$
 
-\textbf{Reading.} The critical modes have period $L+1$. A zero-mean pattern of period $L+1$ is precisely what a length-$L$ window cannot see whole: the sum of any $L$ consecutive values equals minus the one value left out, so the feedback returns $\delta_{t+1}=(\lambda/L)(-\delta_{t+1})$, self-consistent exactly when $\lambda=-L$. Against \emph{small} disturbances, longer windows therefore tolerate proportionally more gain before oscillating, the same direction as the phase boundary of Sec.\ 6. Sec.\ 11.3 shows this is not the whole story.
+\textbf{Reading.} The critical modes have period $L+1$. A zero-mean pattern of period $L+1$ is precisely what a length-$L$ window cannot see whole: the sum of any $L$ consecutive values equals minus the one value left out, so the feedback returns $\delta_{t+1}=(\lambda/L)(-\delta_{t+1})$, self-consistent exactly when $\lambda=-L$. Against \emph{small} disturbances, longer windows therefore tolerate proportionally more gain before oscillating: the opposite of Sec.\ 6, where longer windows are the more fragile. Sec.\ 11.3 shows this is not the whole story.
 
 For $L=1$ the crossing is at $z=-1$ (a flip, $g=2$), the start of the Ricker cascade. For $L\ge2$ the crossing roots are complex (and for odd $L$ also include $z=-1$); all $L$ roots reach the unit circle simultaneously, a degeneracy of the uniform window weights. Linear theory says nothing about what happens beyond $g=L+1$, or about large disturbances below it; both are settled numerically below.
 

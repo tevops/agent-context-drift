@@ -4,6 +4,7 @@ import pytest
 
 from bifurcation import spectral_radius
 from kappa_regimes import make_p, recurrence_sum
+from phase_diagram import DECAYS, LS, order_param
 from model import break_count, hump, simulate_break_chain, simulate_hump_chain, simulate_kappa_chain, span_severity
 
 
@@ -81,3 +82,16 @@ def test_hysteresis_below_threshold() -> None:
     large = simulate_hump_chain(g, L=4, T=6000, init_spread=0.5)[-1000:]
     assert np.log(small).std() < 1e-3
     assert np.log(large).std() > 0.1
+
+
+def test_self_correcting_share_at_zero() -> None:
+    """Write-up: 'with p_min = 0.6, the window is perfect about 93% of the time'."""
+    k = simulate_kappa_chain(make_p(0.60), T=20000, seed=0)
+    assert round(float((k == 0).mean()), 2) == 0.93
+
+
+@pytest.mark.parametrize(("L", "expected"), [(4, 0.10), (8, 0.34), (12, 0.84)])
+def test_longer_windows_end_up_more_broken(L: int, expected: float) -> None:
+    """Write-up: at decay 0.82, Psi = 0.10, 0.34, 0.84 for L = 4, 8, 12 (same seeds as the figure)."""
+    i, j = int(np.flatnonzero(LS == L)[0]), int(np.argmin(abs(DECAYS - 0.82)))
+    assert round(order_param(L, float(DECAYS[j]), seed=i * 100 + j), 2) == expected

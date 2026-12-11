@@ -1,13 +1,13 @@
 cff-version: 1.2.0
 message: "If you use or refer to this model, please cite it as below."
-title: "Context drift in agent loops: a toy Markov model"
+title: "Context drift in agent loops: an illustrative Markov model"
 type: software
 authors:
   - alias: tevops
 repository-code: "https://github.com/tevops/agent-context-drift"
 url: "https://tevops.github.io/agent-context-drift"
 abstract: >-
-  A toy stochastic model of context drift in LLM agent loops: a FIFO window,
+  An illustrative stochastic model of context drift in LLM agent loops: a FIFO window,
   a pattern-completion process whose odds of a good draw fall as the window
   degrades, bounded and unbounded severity metrics, a (decay, L) phase
   boundary, and an overcorrection extension with a stability threshold at

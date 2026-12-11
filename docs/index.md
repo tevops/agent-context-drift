@@ -1,10 +1,12 @@
 ---
-title: "A toy Markov model of context drift in agent loops"
+title: "An illustrative Markov model of context drift in agent loops"
 ---
 
-# A toy Markov model of context drift in agent loops
+# An illustrative Markov model of context drift in agent loops
 
-*Long-running LLM agents tend to get worse the longer they run. This is a deliberately tiny model of one reason why, a bad context making the next step more likely to be bad, and of what such a model can and cannot tell us.*
+LLM agents get worse the longer they run, and not because API calls are slow: what matters is how many steps they take. In a 2026 study of nine models, agents that almost always solved a two-step tool-use task collapsed within sixteen steps ([Mittal, 2026](https://arxiv.org/abs/2609.01660)). Across 23,392 runs of ten models, reliability fell faster than linearly as tasks got longer ([Reliability Science Framework, 2026](https://arxiv.org/abs/2603.29231)). Agents are improving fast, with the length of task they can handle doubling roughly every 3.6 months, but success still falls off as tasks get longer ([METR, November 2026](https://x.com/METR_Evals/status/2123865030542364965)). And models make more mistakes once their own earlier mistakes are sitting in their context ([Sinha et al., ICLR 2026](https://arxiv.org/abs/2509.09677)).
+
+*This is a deliberately tiny model of two reasons why: mistakes in the context make the next mistake more likely, and corrections can overshoot. It is also honest about what a model this small can and cannot tell us.*
 
 ## In short
 
@@ -13,7 +15,7 @@ title: "A toy Markov model of context drift in agent loops"
 - **At the same per-step recovery behaviour, a longer context window ends up more broken**: a short window's worst case is still survivable, while a long one can pile up enough errors to make recovery hopeless. (This assumes the *number* of errors is what hurts; see below.)
 - **Overcorrection makes the loop oscillate, and longer windows make that worse in a sneaky way.** They resist small disturbances better, but a single big shock can tip them into a persistent oscillation that turning the "gain" back down doesn't fix.
 
-This is a toy model with no real-agent data yet. It's meant to make these mechanisms precise enough to test, not to prove that real agents behave this way.
+This is an illustrative model with no real-agent data yet. It's meant to make these mechanisms precise enough to test, not to prove that real agents behave this way.
 
 ## The setup
 
@@ -23,7 +25,7 @@ $$W_{t+1} = W_t[2{:}L] \,\Vert\, (X_t), \qquad X_t \sim P(\cdot \mid W_t).$$
 
 In words: drop the first item, append the new one, and the new one's distribution depends on the current window.
 
-To make "going wrong" measurable, the items are plain numbers and the task is simply *counting up*: `3 4 5 6` is on track, while `3 4 5 8` has skipped some numbers. The one thing the toy captures is **momentum**: a messed-up window makes the next item more likely to be messed up too.
+To make "going wrong" measurable, the items are plain numbers and the task is simply *counting up*: `3 4 5 6` is on track, while `3 4 5 8` has skipped some numbers. The one thing this example captures is **momentum**: a messed-up window makes the next item more likely to be messed up too.
 
 The badness score is something **we** compute from outside, like a judge reading the transcript. The model itself never sees it, just as an LLM has no internal gauge saying "my context is drifting".
 
@@ -189,7 +191,7 @@ Caveats: at high gain the low points of the oscillation hit a tiny floor (10⁻�
 
 ## How this might map to real agents
 
-The general shape matches what has been documented as **context rot**: across 18 models, output quality becomes less reliable as input gets longer, even on simple tasks and well before the window is full ([Hong, Troynikov & Huber, Chroma, 2025](https://research.trychroma.com/context-rot)). Models also make worse use of information placed in the middle of long inputs ([Liu et al., 2024, "Lost in the Middle"](https://arxiv.org/abs/2307.03172)), a plausible reason why recovery gets harder as the window fills with junk. But these studies vary how long the input is, not how much of the agent's *own* bad output has piled up, so they're suggestive rather than direct evidence for what's modelled here.
+The general shape matches what has been documented as **context rot**: across 18 models, output quality becomes less reliable as input gets longer, even on simple tasks and well before the window is full ([Hong, Troynikov & Huber, Chroma, 2025](https://research.trychroma.com/context-rot)). Models also make worse use of information placed in the middle of long inputs ([Liu et al., 2024, "Lost in the Middle"](https://arxiv.org/abs/2307.03172)), a plausible reason why recovery gets harder as the window fills with junk. Those two studies vary how long the input is, not how much of the agent's *own* bad output has piled up. The most direct evidence is [Sinha et al. (ICLR 2026)](https://arxiv.org/abs/2509.09677): models become more likely to make mistakes when their context contains their own earlier errors, an effect they call *self-conditioning*, and it does not go away with bigger models (models that reason before answering are affected less). That is exactly the momentum this model assumes. What their data doesn't yet tell us is the *shape* of the effect: whether it depends on the number of errors or their share, and whether it ever drops below the one-half threshold.
 
 <details markdown="1">
 <summary>💡 What would this mean for people building agents?</summary>
@@ -223,7 +225,7 @@ Markov chains have also been used around hallucination, in two different ways:
 - **As a decoding tool**, not a model of how things evolve: [Wu et al. (2024)](https://arxiv.org/abs/2410.20340) use one to estimate how much each context token matters, and use that to reduce hallucination while generating.
 - **As a model of errors spreading**: [Singh & Pawar (2026)](https://arxiv.org/abs/2608.14588) track a hallucination through a multi-agent pipeline as a four-state chain with measured escape rates at each handoff, and [Jamshidi et al. (2026)](https://arxiv.org/abs/2606.07937) model hallucination across a chain of agents as a random process that can grow, shrink or recover.
 
-Those last two are the closest. Both model errors passing *between* agents; this model looks at errors feeding on themselves *within* one agent's sliding window. What may be less covered:
+The closest measurements of long-run decay are [Mittal (2026)](https://arxiv.org/abs/2609.01660), who fit agent success with a fixed per-step reliability, so success shrinks geometrically with the number of steps. This model asks what happens when per-step reliability is *not* fixed but drops as errors pile up, which predicts decay faster than geometric, consistent with the faster-than-linear decline reported by the 2026 reliability study above. The closest empirical work on the mechanism is [Sinha et al. (ICLR 2026)](https://arxiv.org/abs/2509.09677), who measured self-conditioning directly (see above); this model can be read as asking what their effect implies over a long run. Among models, the closest are the last two above. Both model errors passing *between* agents; this model looks at errors feeding on themselves *within* one agent's sliding window. What may be less covered:
 
 - showing that a bounded vs an unbounded badness score changes the qualitative behaviour;
 - the decay-vs-window-length boundary, and the finding that longer windows end up more broken;

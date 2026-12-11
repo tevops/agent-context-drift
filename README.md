@@ -1,0 +1,39 @@
+# agent-context-drift
+
+A toy Markov-chain model of context drift (often called "context rot") in LLM agent loops: a FIFO window of length L, a pattern-completion process whose odds of a good draw fall as the window gets worse, and two severity metrics (unbounded span-based κ, bounded break-count b).
+
+**Read the write-up:** [`docs/index.md`](docs/index.md) (this is also the GitHub Pages site). Full math: [`paper/model.pdf`](paper/model.pdf).
+
+## Layout
+
+| Path | What |
+|---|---|
+| `src/model.py` | FIFO process, κ and b metrics, simulators |
+| `src/kappa_regimes.py` | Metric I: self-correcting vs runaway (p_min vs ½) |
+| `src/phase_diagram.py` | Phase diagram over (decay rate, L) |
+| `src/startpoint.py` | Ergodicity check from two extreme starts |
+| `src/bifurcation.py` | Overcorrection extension: steady→oscillating flip at g = L+1 |
+| `.github/workflows/build.yml` | Runs all of the above on GitHub and commits the outputs |
+| `paper/model.tex` | Full LaTeX derivation (`pdflatex model.tex`, run twice) |
+| `tests/` | Regression tests for the metrics, invariants and quoted numbers |
+| `figures/`, `data/` | Generated outputs |
+| `CLAUDE.md` | Handoff notes for continuing in Claude Code |
+
+## Run
+
+```bash
+pip install -r requirements.txt -r requirements-dev.txt
+pytest                      # checks every number quoted in the write-up
+pyright                     # type check
+cd src && python kappa_regimes.py && python startpoint.py && python phase_diagram.py && python bifurcation.py
+```
+
+No local Python? Pushing to `main` runs all of the above on GitHub Actions, which also recompiles `paper/model.pdf` and commits the regenerated figures.
+
+## Status
+
+Toy model, no empirical calibration. See the "What the model does not capture" and "Where this sits in the literature" sections of the write-up before citing it as a contribution.
+
+## License
+
+No licence has been chosen yet, so all rights are reserved: you are welcome to read and run the code, but please ask before reusing it.

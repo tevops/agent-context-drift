@@ -1,0 +1,5 @@
+title: agent-context-drift
+theme: jekyll-theme-minimal
+markdown: kramdown
+kramdown:
+  math_engine: null

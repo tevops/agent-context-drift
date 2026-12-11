@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ipynb_checkpoints/
+
+# LaTeX build files (paper/model.pdf itself is committed)
+*.aux
+*.log
+*.out
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+*.toc
+
+# Editors and OS
+.DS_Store
+.vscode/
+.idea/
+
+# Secrets, never commit
+.env

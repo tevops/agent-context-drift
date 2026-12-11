@@ -1,0 +1,224 @@
+\documentclass[11pt]{article}
+\usepackage{amsmath,amssymb,geometry,graphicx}
+\geometry{margin=1in}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+
+\title{Context Drift in Agent Loops:\\ A FIFO Sequence Process with Severity-Dependent Pattern Completion}
+\author{}
+\date{}
+
+\begin{document}
+\maketitle
+
+\section*{1. Base process}
+
+\begin{itemize}
+\item Alphabet $\Sigma \cong \mathbb{Z}$.
+\item Window at time $t$: $W_t \in \Sigma^{\le L}$, capped length $L$.
+\item Draw: $X_t \sim P(\cdot \mid W_t)$.
+\item Update operator $\Phi$: append $X_t$; once $|W_t|=L$, evict the head (FIFO):
+\[
+W_{t+1} = \Phi(W_t, X_t) =
+\begin{cases}
+W_t \Vert (X_t) & |W_t| < L \\
+W_t[2{:}L] \Vert (X_t) & |W_t| = L
+\end{cases}
+\]
+\item $P$ is a \emph{pattern-completion function}: the worse the current window, the less likely $X_t$ improves it.
+\end{itemize}
+
+Two severity metrics are developed: \textbf{(I)} an unbounded, magnitude-sensitive score $\kappa$, and \textbf{(II)} a bounded, count-sensitive score $b$ (fraction of the window breaking the pattern).
+
+\section*{2. Metric I --- span-based severity $\kappa$ (unbounded)}
+
+\[
+\kappa(W) := \big(\max W - \min W\big) - \big(|W|-1\big) \ \ge 0, \qquad \kappa_t := \kappa(W_t).
+\]
+Recovery function $p(\kappa):=P(X_t \text{ reduces severity}\mid\kappa_t=\kappa)$, decreasing. Reflecting birth--death chain on $\{0,1,2,\dots\}$:
+\[
+\kappa_{t+1} =
+\begin{cases}
+\max(\kappa_t-1,0) & \text{w.p. } p(\kappa_t) \\
+\kappa_t+1 & \text{w.p. } 1-p(\kappa_t)
+\end{cases}
+\]
+Two governing endpoints: $p(0)$ (recovery odds from a perfect window) and $p_{\min}:=\lim_{\kappa\to\infty}p(\kappa)$ (worst-case competence). Let $r(\kappa):=\frac{1-p(\kappa)}{p(\kappa)}$. Positive recurrence (stationary distribution exists) iff
+\[
+\sum_{\kappa=0}^{\infty}\prod_{j=0}^{\kappa} r(j) < \infty,
+\]
+which holds when $p_{\min}>\tfrac12$ (\emph{self-correcting} regime; stationary $\pi(\kappa)=\pi(0)\prod_{j=0}^{\kappa-1}\frac{1-p(j)}{p(j+1)}$) and fails when $p_{\min}\le\tfrac12$ (\emph{runaway} regime; $\kappa_t\to\infty$ a.s.). Binary special case ($S_t=\mathbb{1}[\kappa_t>0]$, $p(0)=p_{GG}$, $p(\kappa\ge1)=p_{BG}$) recovers $\pi(B)=\frac{p_{GB}}{p_{GB}+p_{BG}}$, bad-streak length $1/p_{BG}$, time-to-first-failure $1/p_{GB}$.
+
+\section*{3. Real-world referent: context drift}
+
+Both severity metrics are external diagnostics: $\kappa_t$ and $b_t$ are computed by an observer with access to the true window contents, not by the generating process $P$ itself, which conditions only on $W_t$ and has no internal register of its own degradation. This mirrors what we call \emph{context drift}, documented under the name \emph{context rot}: LLM output quality measurably decreases as input length grows, well before the context window is technically full (Hong, Troynikov \& Huber, Chroma, 2025). Positional bias in long-context use --- models lose fidelity on content placed in the middle of the input (Liu et al., 2024) --- is a natural real-world referent for the shape of the recovery curves $p(\kappa)$, $q(b)$ defined below: not a competence judgment $P$ makes about severity, but a structural consequence of where information sits in $W_t$.
+
+\section*{4. Metric II --- violation/break-count $b$ (bounded)}
+
+Sort $W$ ($n=|W|$) as $y_{(1)}<\dots<y_{(n)}$, gap vector $g_k:=y_{(k+1)}-y_{(k)}\ge1$. A gap is a \emph{break} if $g_k>1$.
+\[
+b(W) := \#\{k: g_k>1\} \in \{0,\dots,n-1\}, \qquad \hat b(W) := \tfrac{b(W)}{n-1}\in[0,1].
+\]
+Bounded by construction: $b(W)\in\{0,\dots,L-1\}$ regardless of how far outlier values land.
+
+\subsection*{4.1 Effect of one FIFO update on $b$}
+
+Eviction (interior element, gaps $g_a,g_b$ merge into one, always $\ge2$):
+\[
+\Delta_{\text{evict}} = 1-\big(\mathbb{1}[g_a>1]+\mathbb{1}[g_b>1]\big)\in\{-1,0,+1\};
+\]
+eviction of an extremal element removes its single gap: $\Delta_{\text{evict}}=-\mathbb{1}[g>1]\in\{-1,0\}$.
+
+Insertion splitting an existing gap $g_k\ge2$ into $g_a+g_b=g_k$:
+\[
+\Delta_{\text{insert}} = \big(\mathbb{1}[g_a>1]+\mathbb{1}[g_b>1]\big)-1\in\{-1,0,+1\};
+\]
+insertion extending an edge by distance $d$: $\Delta_{\text{insert}}=\mathbb{1}[d>1]\in\{0,+1\}$.
+
+Net: $b(W_{t+1})=b(W_t)+\Delta_{\text{evict}}+\Delta_{\text{insert}}$, a bounded-increment ($\{-2,\dots,+2\}$) walk on $\{0,\dots,L-1\}$, reflecting at both ends.
+
+\subsection*{4.2 Pattern completion for $b$, and automatic recurrence}
+
+\[
+q(b) := P\big(\Delta_{\text{evict}}+\Delta_{\text{insert}}\le0 \mid b(W_t)=b\big), \qquad q(\cdot)\ \text{decreasing}.
+\]
+Because $\{0,\dots,L-1\}$ is finite, any irreducible induced chain (i.e. $q(b)\in(0,1)$ throughout) is automatically positive recurrent: a stationary distribution $\pi(b)$ \emph{always} exists. There is no existence threshold here (unlike Metric I) --- only a question of where $\pi(b)$ concentrates, governed by the full shape of $q(\cdot)$, not a single endpoint.
+
+\section*{5. Simulation: parametrized recovery curve}
+
+Take $q(b)=q_0\cdot\text{decay}^{\,b}$. On a correct draw ($X_t=\max W_t+1$) no new break is introduced; on an incorrect draw, $X_t=\max W_t + \text{jump}$, jump $\sim\text{Unif}\{2,\dots,5\}$, introducing a break. Two illustrative parameterizations ($L=8$, $q_0=0.95$, $T=30000$, seeds 1 and 2; seed-to-seed spread in mean $b$ is about $\pm0.07$):
+
+\begin{center}
+\begin{tabular}{lcc}
+\hline
+ & \textbf{Mild decay (0.85)} & \textbf{Steep decay (0.55)} \\
+\hline
+Mean stationary $b$ & 1.87 & 6.89 \\
+$\pi(0)$ & 0.380 & 0.001 \\
+$\pi(L-1)$ & 0.015 & 0.898 \\
+\hline
+\end{tabular}
+\end{center}
+
+Both converge to a genuine stationary distribution; only the shape of $q(\cdot)$ determines whether mass sits near $0$ (healthy) or near $L-1$ (saturated) --- confirming Sec.\ 4.2: boundedness guarantees existence, not location.
+
+\section*{6. Phase diagram}
+
+Order parameter $\Psi := \langle b\rangle_{\pi}/(L-1) \in[0,1]$ (0 = fully healthy, 1 = fully saturated), swept over the decay rate of $q(b)$ and window length $L$:
+
+\begin{center}
+\includegraphics[width=0.85\textwidth]{../figures/phase_diagram.png}
+\end{center}
+
+The phase boundary ($\Psi\approx0.5$) shifts right as $L$ grows: longer windows tolerate a slower-decaying recovery curve before saturating, since more states must be traversed to reach the ceiling $b=L-1$. This is the bounded-metric analogue of the $p_{\min}$ vs.\ $\tfrac12$ threshold in Metric I, except here it is a two-dimensional boundary in $(\text{decay}, L)$ rather than a single critical value, and it marks a shift in \emph{where stationary mass concentrates}, not an existence/non-existence transition.
+
+\section*{7. Starting-point independence (ergodicity)}
+
+The finite, irreducible chain on $\{0,\dots,L-1\}$ is ergodic: its long-run distribution does not depend on $b_0$. Simulated from both extremes ($b_0=0$ and $b_0=L-1$, $L=8$, decay $=0.8$):
+
+\begin{center}
+\includegraphics[width=0.85\textwidth]{../figures/startpoint.png}
+\end{center}
+
+Mean $b$ over the tail of each run: $3.09$ (perfect start) vs.\ $2.92$ (maximally fragmented start) --- statistically indistinguishable. Both trajectories mix into the same stationary regime; the initial condition only affects transient behavior, not the eventual steady state.
+
+\section*{8. Comparison of the two metrics}
+
+\begin{center}
+\begin{tabular}{lll}
+\hline
+ & \textbf{Metric I: $\kappa$} & \textbf{Metric II: $b$} \\
+\hline
+State space & $\{0,1,2,\dots\}$, unbounded & $\{0,\dots,L-1\}$, bounded \\
+Sensitive to & magnitude of drift & fraction of window broken \\
+Step size & $\pm1$ & $\{-2,\dots,+2\}$ \\
+Long-run behavior & regime-dependent & always has a stationary $\pi(b)$ \\
+Key control & $p_{\min}$ vs.\ $\tfrac12$ (threshold) & full shape of $q(\cdot)$, and $L$ (continuous boundary) \\
+Starting point & irrelevant in self-correcting regime & always irrelevant (ergodic) \\
+\hline
+\end{tabular}
+\end{center}
+
+\section*{9. FIFO memory note}
+
+Both metrics are computed directly from the current window $W_t$, so both automatically respect the FIFO memory bound: any single bad draw's influence is flushed out after exactly $L$ steps, once evicted.
+
+\section*{10. Scope: does this represent agentic loop failure?}
+
+This formalism models one specific, well-documented failure mode --- compounding autoregressive drift within a single, fixed-window generative loop (Sec.\ 3) --- and is deliberately restricted to it. It does \emph{not} represent agentic loop failure in general. Four structural gaps, not addressable by re-parametrizing $p(\kappa)$ or $q(b)$:
+
+\begin{enumerate}
+\item \textbf{Scalar severity vs.\ categorical/semantic failure.} $\kappa$ and $b$ measure distance from a single canonical correct trajectory. Real agent failures (wrong tool selected, wrong file edited) are typically categorical, with no natural notion of ``gap size.''
+\item \textbf{No environment coupling.} $W_t$ is a pure text trajectory; it has no representation of world-state changes an agent's actions cause, some irreversible, independent of whether $W_t$ itself looks contiguous at that moment.
+\item \textbf{No architectural degrees of freedom.} The single most effective documented mitigation for context drift is structural decomposition --- giving sub-tasks fresh, isolated context windows --- which corresponds to spawning new coupled chains with reset severity, not to tuning a recovery curve within one chain.
+\item \textbf{No discrete action-type selection.} Context growth empirically drives \emph{tool-choice drift} --- errors in which category of action is taken --- a failure in a discrete decision space that a single ordered-alphabet random walk cannot represent.
+\end{enumerate}
+
+Within its intended scope (Secs.\ 1--9), the model is a reasonable minimal caricature of autoregressive momentum under a bounded context. Extending it to agentic failure more broadly would require: an environment state coupled to but distinct from $W_t$; a discrete action-type layer; and a multi-chain/graph structure representing decomposition and context isolation across sub-agents.
+
+\section*{11. Bifurcation extension: overcorrection through a delay line}
+
+The chains above have one genuine bifurcation (the $p_{\min}=\tfrac12$ drift sign change, Sec.\ 2), but no oscillation: recovery is monotone in severity. A steady$\to$oscillating transition needs a deterministic map, a hump-shaped response and a tunable gain. Overcorrection in agent loops (edit, revert, re-edit) is a plausible source of all three, with the FIFO window acting as a delay line.
+
+\subsection*{11.1 Model}
+
+Give each item a continuous severity $s_t>0$, still assigned by the external observer (Sec.\ 3); the process does not see it. As a reduced description, assume the window influences the next item only through its mean severity
+\[
+m_t := \frac1L\sum_{i=0}^{L-1} s_{t-i},
+\qquad
+s_{t+1} = f_g(m_t)\,\eta_t,
+\qquad
+f_g(m) := m\,e^{\,g(1-m)},
+\]
+with gain $g>0$ and multiplicative noise $\eta_t=\exp(\sigma\xi_t-\sigma^2/2)$, $\xi_t\sim\mathcal N(0,1)$ i.i.d., so $\mathbb E\,\eta_t=1$. The response $f_g$ (Ricker form, logistic-like and unimodal) rises for small $m$ (a little damage provokes a larger, overcorrecting edit) and falls after its peak at $m=1/g$ (a badly broken window is abandoned and restarted rather than patched). The hump shape is a modelling assumption, not a measured fact. For $L=1$ this is the Ricker map, whose period-doubling route to chaos is classical; the FIFO window replaces the single-step feedback with an average over the last $L$ steps.
+
+\subsection*{11.2 Stability of the steady state}
+
+For every $g$, $s^*=1$ is a fixed point of the deterministic map ($\sigma=0$), and $f_g'(1)=1-g=:\lambda$. With $\delta_t:=s_t-1$, the linearization is
+\[
+\delta_{t+1}=\frac{\lambda}{L}\sum_{i=0}^{L-1}\delta_{t-i},
+\qquad
+P(z):=L z^{L}-\lambda\sum_{k=0}^{L-1}z^{k}=0 .
+\]
+
+\textbf{Proposition.} For $g>0$, $s^*$ is linearly stable iff $g<L+1$. At $g=L+1$ the roots of $P$ are exactly the $(L+1)$-th roots of unity other than $1$.
+
+\emph{Proof.} Write $c:=\lambda/L$, so $P(z)=L\big(z^L-c\sum_{k<L}z^k\big)$.
+(i) $0<g\le1$, so $0\le\lambda<1$: if $|z|\ge1$ then $|c\sum_{k<L}z^k|\le\lambda|z|^{L-1}<|z|^L$, so $P(z)\ne0$.
+(ii) $1<g<L+1$, so $c=-a$ with $0<a<1$: $(z-1)P(z)/L=z^{L+1}-(1-a)z^L-a$. A root with $|z|\ge1$, $z\ne1$ would satisfy $|z|^L\,|z-(1-a)|=a$; but $|z-(1-a)|\ge|z|-(1-a)\ge a$, with equality throughout only at $z=1$. Since $P(1)=L(1+a)\ne0$, all roots satisfy $|z|<1$.
+(iii) $g=L+1$, so $c=-1$: $P(z)=L\sum_{k=0}^{L}z^k=L\,\frac{z^{L+1}-1}{z-1}$.
+(iv) $g>L+1$, so $c=-a$ with $a>1$: the product of the roots of $z^L+a\sum_{k<L}z^k$ has modulus $a>1$, so some root lies outside the unit circle. $\square$
+
+\textbf{Reading.} The critical modes have period $L+1$. A zero-mean pattern of period $L+1$ is precisely what a length-$L$ window cannot see whole: the sum of any $L$ consecutive values equals minus the one value left out, so the feedback returns $\delta_{t+1}=(\lambda/L)(-\delta_{t+1})$, self-consistent exactly when $\lambda=-L$. Against \emph{small} disturbances, longer windows therefore tolerate proportionally more gain before oscillating, the same direction as the phase boundary of Sec.\ 6. Sec.\ 11.3 shows this is not the whole story.
+
+For $L=1$ the crossing is at $z=-1$ (a flip, $g=2$), the start of the Ricker cascade. For $L\ge2$ the crossing roots are complex (and for odd $L$ also include $z=-1$); all $L$ roots reach the unit circle simultaneously, a degeneracy of the uniform window weights. Linear theory says nothing about what happens beyond $g=L+1$, or about large disturbances below it; both are settled numerically below.
+
+\subsection*{11.3 Numerics and noise}
+
+All runs use \texttt{src/bifurcation.py}: $T=6000$ steps, the last $1000$ kept; the initial window is $1+u$, $u\sim\text{Unif}[-k,k]$, with a \emph{kick} $k$. The numerically computed spectral radius of $P$ equals $1$ at $g=L+1$ to six decimals for $L\in\{1,2,4,8\}$, confirming the proposition.
+
+Long-run severity versus $g$ for $L\in\{1,4\}$, small kick $k=0.001$, at $\sigma=0$ and $\sigma=0.05$:
+
+\begin{center}
+\includegraphics[width=0.95\textwidth]{../figures/bifurcation.png}
+\end{center}
+
+Peak long-run severity against $g/(L+1)$ for $L\in\{1,2,4,8\}$, $\sigma=0$, after a small kick ($k=0.001$, solid) and a large kick ($k=0.5$, dashed):
+
+\begin{center}
+\includegraphics[width=0.85\textwidth]{../figures/onset.png}
+\end{center}
+
+\textbf{Findings.}
+\begin{enumerate}
+\item \emph{$L=1$: gentle onset.} The oscillation grows continuously from zero at $g=2$ (std of $\log s_t$: $0.12$, $0.25$, $0.39$ at $g/2=1.005, 1.02, 1.05$), followed by the period-doubling cascade of the Ricker map.
+\item \emph{$L\ge2$: abrupt onset.} From a small kick the steady state holds until $g=L+1$ and then jumps straight to a finite-amplitude oscillation (peak severity $\approx2.4$ for $L=2$, $\approx11$ for $L=4$, $>100$ for $L=8$ just above threshold). The jump grows with $L$.
+\item \emph{$L\ge2$: hysteresis.} Below $g=L+1$ a large oscillation coexists with the (linearly stable) steady state, and a large enough kick lands on it. Searching kicks $k\in\{0.1,0.5,0.9\}$ and four seeds in steps of $0.005$ in $g/(L+1)$, the lowest gain with a sustained oscillation is $0.965$ ($L=2$), $0.88$ ($L=3$), $0.79$ ($L=4$), $0.76$ ($L=6$), $0.66$ ($L=8$), $0.575$ ($L=12$) times $L+1$. These are upper bounds on the band's lower edge (a wider search could find lower ones). Consequently, once the loop oscillates, lowering the gain back just below $L+1$ does not restore the steady state.
+\item \emph{Noise triggers the oscillation early.} With $\sigma=0.05$ and $L=4$ the oscillation appears from $g\approx4.45$ ($\approx0.89\,(L+1)$). Starting from a small kick, with five seeds per cell: at $\sigma=0.2$ all $L=8$ runs oscillate at $g/(L+1)=0.7$, while no $L=4$ run does at $0.7$ or $0.8$; at $\sigma=0.5$ all $L=4$ runs oscillate at $0.8$.
+\end{enumerate}
+
+\textbf{Numerical floor.} Severity is floored at $10^{-12}$ so that $0$ is not absorbing. Well above threshold the oscillation crashes down to that floor (bottom of the $L=4$ panels), so the depth of those troughs is an artefact. The onset, the jump and the hysteresis band do not depend on it: the band edges above are identical with floors $10^{-6}$, $10^{-12}$, $10^{-30}$ and $10^{-300}$, and at the band edge the oscillation stays far above the floor.
+
+\textbf{Reading.} The linear threshold $g_c=L+1$ is exact but only describes small disturbances. For $L\ge2$ the effective threshold under shocks or noise is lower, and the gap widens with $L$: a longer window raises the gain needed to start oscillating from rest but lowers, relative to that, the gain at which a shock can start it, and the onset is a jump rather than a gradual drift. Whether real agent loops have a hump-shaped correction response at all is an empirical question this section does not address. We make no claim about later bifurcations under noise and do not attempt to measure a Feigenbaum constant.
+
+\end{document}

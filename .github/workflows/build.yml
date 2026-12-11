@@ -1,0 +1,64 @@
+# Runs everything that needs Python or LaTeX on GitHub's machines, so nothing
+# has to be installed locally. On each push to main (or a manual run from the
+# Actions tab): type-check, run the simulations, rebuild figures and the PDF,
+# and commit any changed outputs back to the repo.
+name: build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt -r requirements-dev.txt
+
+      - name: Type-check (pyright)
+        run: pyright
+
+      - name: Tests (pytest)
+        run: pytest -q
+
+      - name: Run simulations and redraw figures
+        working-directory: src
+        env:
+          MPLBACKEND: Agg
+        run: |
+          python kappa_regimes.py
+          python startpoint.py
+          python phase_diagram.py
+          python bifurcation.py
+
+      - name: Copy figures to the Pages site
+        run: cp figures/*.png docs/figures/
+
+      - name: Compile paper
+        uses: xu-cheng/latex-action@v3
+        with:
+          root_file: model.tex
+          working_directory: paper
+
+      - name: Commit updated outputs
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add figures docs/figures data paper/model.pdf
+          if git diff --cached --quiet; then
+            echo "No output changes."
+          else
+            git commit -m "Regenerate figures and paper [skip ci]"
+            git push
+          fi

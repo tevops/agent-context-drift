@@ -46,12 +46,16 @@ def simulate_break_chain(
     seed: int = 0,
     start: Start = "good",
     jump_range: tuple[int, int] = (2, 6),
+    share_ref_L: int | None = None,
 ) -> IntArray:
     """Simulate the FIFO window and return the b_t series.
 
     start: "good" (contiguous window, b=0) or "bad" (maximally fragmented, b=L-1).
     jump_range: half-open [low, high) range of the jump on an incorrect draw;
     the default (2, 6) gives jump ~ Unif{2,...,5}.
+    share_ref_L: if set, the odds depend on the SHARE of the window that is broken
+    instead of the number of breaks: b is rescaled to b * (share_ref_L - 1) / (L - 1),
+    i.e. the q-curve of a window of length share_ref_L, applied to the broken fraction.
     """
     if start not in ("good", "bad"):
         raise ValueError(f"start must be 'good' or 'bad', got {start!r}")
@@ -61,7 +65,8 @@ def simulate_break_chain(
     for t in range(T):
         b = break_count(window)
         out[t] = b
-        if rng.random() < q_exp(b, q0, decay):
+        effective_b = b if share_ref_L is None else b * (share_ref_L - 1) / (L - 1)
+        if rng.random() < q0 * decay**effective_b:
             x = window[-1] + 1
         else:
             x = window[-1] + int(rng.integers(*jump_range))

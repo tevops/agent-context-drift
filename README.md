@@ -2,7 +2,9 @@
 
 A toy Markov-chain model of context drift (often called "context rot") in LLM agent loops: a FIFO window of length L, a pattern-completion process whose odds of a good draw fall as the window gets worse, and two severity metrics (unbounded span-based κ, bounded break-count b).
 
-**Read the write-up:** [`docs/index.md`](docs/index.md) (this is also the GitHub Pages site). Full math: [`paper/model.pdf`](paper/model.pdf).
+**📖 Read the write-up: [tevops.github.io/agent-context-drift](https://tevops.github.io/agent-context-drift/)**
+
+Full math and proofs: [`paper/model.pdf`](paper/model.pdf). The site's source is [`docs/index.md`](docs/index.md).
 
 ## Layout
 

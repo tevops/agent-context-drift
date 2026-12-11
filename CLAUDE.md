@@ -18,6 +18,8 @@ A toy stochastic model of context drift in agent loops. FIFO window length L; ea
 - Name (2026-12-12): "context drift" everywhere (repo tevops/agent-context-drift). Keep "context rot" ONLY where citing the term (Chroma 2025), so searches for it still find the work.
 - User wants the COMPLETE LaTeX re-exported whenever the model changes (paper/model.tex), not diffs.
 - p(0) = q0 = 0.95 is based on BullshitBench v2 (best frontier models ~90-95% clear pushback, checked 2026-12-12). Cited in docs, paper Sec. 2 and kappa_regimes.py as a PROXY: the benchmark measures single-prompt pushback, not in-loop recovery; keep that caveat.
+- Site examples use COUNTING NUMBERS (e.g. `3 4 5 9`), never letters: letters clashed with the variable name b. The κ-vs-b comparison table on the site is pinned by tests/test_model.py::test_site_comparison_table.
+- Site 💡 drop-downs tell ONE story: the whiteboard of sticky notes (= the model). Don't add boxes with new analogy worlds (user rejected a mix of 9 worlds). Worked examples are fine.
 - Licence: none for now (all rights reserved). Credit as GitHub handle "tevops" only, no real name (CITATION.cff).
 - Real repo is ~/Desktop/agent-context-drift; ~/Desktop/agent-context-rot is the stale original (its .venv is still used for local Python).
 

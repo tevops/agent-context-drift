@@ -95,3 +95,23 @@ def test_longer_windows_end_up_more_broken(L: int, expected: float) -> None:
     """Write-up: at decay 0.82, Psi = 0.10, 0.34, 0.84 for L = 4, 8, 12 (same seeds as the figure)."""
     i, j = int(np.flatnonzero(LS == L)[0]), int(np.argmin(abs(DECAYS - 0.82)))
     assert round(order_param(L, float(DECAYS[j]), seed=i * 100 + j), 2) == expected
+
+
+@pytest.mark.parametrize(("window", "kappa", "b"), [
+    ([3, 4, 5, 6], 0, 0), ([3, 4, 5, 7], 1, 1), ([3, 4, 5, 9], 3, 1),
+    ([3, 5, 7, 9], 3, 3), ([3, 4, 5, 900], 894, 1),
+])
+def test_site_comparison_table(window: list[int], kappa: int, b: int) -> None:
+    """The 'Two ways to score a window' table on the site."""
+    assert span_severity(window) == kappa
+    assert break_count(window) == b
+
+
+@pytest.mark.parametrize(("L", "by_count", "by_share"), [(4, 0.10, 0.30), (16, 0.94, 0.49)])
+def test_count_vs_share_assumption(L: int, by_count: float, by_share: float) -> None:
+    """Write-up and paper Secs. 6 & 11: 'longer is worse' comes from odds depending on the
+    NUMBER of breaks; with odds depending on the SHARE broken it mostly disappears."""
+    count = simulate_break_chain(L=L, T=20000, decay=0.82, seed=0)[2000:].mean() / (L - 1)
+    share = simulate_break_chain(L=L, T=20000, decay=0.82, seed=0, share_ref_L=8)[2000:].mean() / (L - 1)
+    assert round(float(count), 2) == by_count
+    assert round(float(share), 2) == by_share

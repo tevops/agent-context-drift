@@ -41,6 +41,8 @@ jobs:
           python startpoint.py
           python phase_diagram.py
           python bifurcation.py
+          python fault_sweep.py
+          python stop_rules.py
 
       - name: Copy figures to the Pages site
         run: cp figures/*.png docs/figures/

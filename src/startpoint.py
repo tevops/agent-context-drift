@@ -3,13 +3,13 @@ from matplotlib.figure import Figure
 
 from model import FIGURES, simulate_break_chain
 
-L, DECAY, T = 8, 0.8, 400
+L, Q_MIN, T = 8, 0.2, 400
 BURN = T // 2
 
 
 def main() -> None:
-    good = simulate_break_chain(L=L, T=T, decay=DECAY, seed=1, start="good")
-    bad = simulate_break_chain(L=L, T=T, decay=DECAY, seed=2, start="bad")
+    good = simulate_break_chain(L=L, T=T, q_min=Q_MIN, seed=1, start="good")
+    bad = simulate_break_chain(L=L, T=T, q_min=Q_MIN, seed=2, start="bad")
     print(f"tail mean b: good start {good[BURN:].mean():.2f}, "
           f"bad start {bad[BURN:].mean():.2f}")
 
@@ -20,7 +20,7 @@ def main() -> None:
     ax.set_xlabel("t")
     ax.set_ylabel(r"$b_t$")
     ax.set_ylim(-0.3, L - 0.7)
-    ax.set_title(f"Same stationary regime from either start (L={L}, decay={DECAY})")
+    ax.set_title(f"Same stationary regime from either start (L={L}, q_min={Q_MIN})")
     ax.legend()
     fig.tight_layout()
     out = FIGURES / "startpoint.png"

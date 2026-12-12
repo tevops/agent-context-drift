@@ -12,8 +12,8 @@ LLM agents get worse the longer they run, and not because API calls are slow: wh
 
 - **Small error rates don't decide the outcome; worst-case recovery does.** An agent that slips only 5% of the time from a clean context (roughly the best frontier models' rate on [BullshitBench](https://github.com/petergpt/bullshit-benchmark)) can still spiral away for good, if its chance of recovering from a messy context falls below one half.
 - **How you measure "badness" changes the story.** An unbounded score can run off to infinity; a bounded one always settles, and the only question is how bad the settled state is.
-- **At the same per-step recovery behaviour, a longer context window ends up more broken**: a short window's worst case is still survivable, while a long one can pile up enough errors to make recovery hopeless. (This assumes the *number* of errors is what hurts; see below.)
-- **Overcorrection makes the loop oscillate, and longer windows make that worse in a sneaky way.** They resist small disturbances better, but a single big shock can tip them into a persistent oscillation that turning the "gain" back down doesn't fix.
+- **Whether a longer context window helps or hurts depends on one thing: does the agent react to how many errors have piled up, or to how bad things look on average?** If it's the number, a longer window ends up more broken, because it can hold enough errors at once to make recovery hopeless. If it's the average, a longer window smooths things out.
+- **Overcorrection makes the loop oscillate.** A longer window resists small disturbances better, but a single big shock can tip it into a persistent oscillation that turning the "gain" back down doesn't fix.
 
 This is an illustrative model with no real-agent data yet. It's meant to make these mechanisms precise enough to test, not to prove that real agents behave this way.
 
@@ -98,7 +98,7 @@ Call the chance of a good step when there are b breaks **q(b)**. Here we use q(b
 
 Because b is boxed in, it can't run away. Over a long run it always settles into a stable long-run pattern, spending a predictable share of its time at each level (a *stationary distribution*). So the question changes from "does it blow up?" to "**where does it settle**: mostly clean, or mostly broken?"
 
-## Longer windows end up more broken
+## When errors pile up, a longer window hurts
 
 Here is the long-run average badness, scaled from 0 (always clean) to 1 (always maximally broken), for different decay values (horizontal) and window lengths (vertical):
 
@@ -228,7 +228,7 @@ Markov chains have also been used around hallucination, in two different ways:
 The closest measurements of long-run decay are [Mittal (2026)](https://arxiv.org/abs/2609.01660), who fit agent success with a fixed per-step reliability, so success shrinks geometrically with the number of steps. This model asks what happens when per-step reliability is *not* fixed but drops as errors pile up, which predicts decay faster than geometric, consistent with the faster-than-linear decline reported by the 2026 reliability study above. The closest empirical work on the mechanism is [Sinha et al. (ICLR 2026)](https://arxiv.org/abs/2509.09677), who measured self-conditioning directly (see above); this model can be read as asking what their effect implies over a long run. Among models, the closest are the last two above. Both model errors passing *between* agents; this model looks at errors feeding on themselves *within* one agent's sliding window. What may be less covered:
 
 - showing that a bounded vs an unbounded badness score changes the qualitative behaviour;
-- the decay-vs-window-length boundary, and the finding that longer windows end up more broken;
+- the decay-vs-window-length boundary, and the finding that whether a longer window helps or hurts hinges on whether errors act through their number or their average;
 - the exact overcorrection threshold g = L + 1, and the hysteresis below it that widens with window length;
 - keeping recovery, pushback and grounding as three separate mechanisms.
 

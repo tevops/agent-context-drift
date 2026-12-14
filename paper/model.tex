@@ -156,4 +156,73 @@ This formalism models one specific, well-documented failure mode --- compounding
 
 Within its intended scope (Secs.\ 1--9), the model is a reasonable minimal caricature of autoregressive momentum under a bounded context. Extending it to agentic failure more broadly would require: an environment state coupled to but distinct from $W_t$; a discrete action-type layer; and a multi-chain/graph structure representing decomposition and context isolation across sub-agents.
 
+% --- Sec. 11 (bifurcation / overcorrection) commented out: axes (gain g, severity)
+% --- are unmeasurable for real agents. Revisit once there is an empirical proxy for g.
+% --- Needs src/bifurcation.py (deleted) to generate bifurcation.png and onset.png.
+%
+% \section*{11. Bifurcation extension: overcorrection through a delay line}
+%
+% The chains above have one genuine bifurcation (the $p_{\min}=\tfrac12$ drift sign change, Sec.\ 2), but no oscillation: recovery is monotone in severity. A steady$\to$oscillating transition needs a deterministic map, a hump-shaped response and a tunable gain. Overcorrection in agent loops (edit, revert, re-edit) is a plausible source of all three, with the FIFO window acting as a delay line.
+%
+% \subsection*{11.1 Model}
+%
+% Give each item a continuous severity $s_t>0$, still assigned by the external observer (Sec.\ 3); the process does not see it. As a reduced description, assume the window influences the next item only through its mean severity
+% \[
+% m_t := \frac1L\sum_{i=0}^{L-1} s_{t-i},
+% \qquad
+% s_{t+1} = f_g(m_t)\,\eta_t,
+% \qquad
+% f_g(m) := m\,e^{\,g(1-m)},
+% \]
+% with gain $g>0$ and multiplicative noise $\eta_t=\exp(\sigma\xi_t-\sigma^2/2)$, $\xi_t\sim\mathcal N(0,1)$ i.i.d., so $\mathbb E\,\eta_t=1$. The response $f_g$ (Ricker form, logistic-like and unimodal) rises for small $m$ (a little damage provokes a larger, overcorrecting edit) and falls after its peak at $m=1/g$ (a badly broken window is abandoned and restarted rather than patched). The hump shape is a modelling assumption, not a measured fact. For $L=1$ this is the Ricker map, whose period-doubling route to chaos is classical; the FIFO window replaces the single-step feedback with an average over the last $L$ steps.
+%
+% \subsection*{11.2 Stability of the steady state}
+%
+% For every $g$, $s^*=1$ is a fixed point of the deterministic map ($\sigma=0$), and $f_g'(1)=1-g=:\lambda$. With $\delta_t:=s_t-1$, the linearization is
+% \[
+% \delta_{t+1}=\frac{\lambda}{L}\sum_{i=0}^{L-1}\delta_{t-i},
+% \qquad
+% P(z):=L z^{L}-\lambda\sum_{k=0}^{L-1}z^{k}=0 .
+% \]
+%
+% \textbf{Proposition.} For $g>0$, $s^*$ is linearly stable iff $g<L+1$. At $g=L+1$ the roots of $P$ are exactly the $(L+1)$-th roots of unity other than $1$.
+%
+% \emph{Proof.} Write $c:=\lambda/L$, so $P(z)=L\big(z^L-c\sum_{k<L}z^k\big)$.
+% (i) $0<g\le1$, so $0\le\lambda<1$: if $|z|\ge1$ then $|c\sum_{k<L}z^k|\le\lambda|z|^{L-1}<|z|^L$, so $P(z)\ne0$.
+% (ii) $1<g<L+1$, so $c=-a$ with $0<a<1$: $(z-1)P(z)/L=z^{L+1}-(1-a)z^L-a$. A root with $|z|\ge1$, $z\ne1$ would satisfy $|z|^L\,|z-(1-a)|=a$; but $|z-(1-a)|\ge|z|-(1-a)\ge a$, with equality throughout only at $z=1$. Since $P(1)=L(1+a)\ne0$, all roots satisfy $|z|<1$.
+% (iii) $g=L+1$, so $c=-1$: $P(z)=L\sum_{k=0}^{L}z^k=L\,\frac{z^{L+1}-1}{z-1}$.
+% (iv) $g>L+1$, so $c=-a$ with $a>1$: the product of the roots of $z^L+a\sum_{k<L}z^k$ has modulus $a>1$, so some root lies outside the unit circle. $\square$
+%
+% \textbf{Reading.} The critical modes have period $L+1$. A zero-mean pattern of period $L+1$ is precisely what a length-$L$ window cannot see whole: the sum of any $L$ consecutive values equals minus the one value left out, so the feedback returns $\delta_{t+1}=(\lambda/L)(-\delta_{t+1})$, self-consistent exactly when $\lambda=-L$. Against \emph{small} disturbances, longer windows therefore tolerate proportionally more gain before oscillating: the opposite direction to Sec.\ 6, where longer windows are the more fragile. The two are not in conflict; they differ in one assumption. In Sec.\ 6 the draw depends on the \emph{count} $b$ of breaks, so a longer window can hold more harm; here it depends on the window \emph{mean} $m_t$, so a longer window dilutes any single deviation. Consistently, making Sec.\ 6 depend on the fraction $b/(L-1)$ largely removes its $L$-dependence. Whether a longer window helps or hurts is thus a question of whether the agent responds to the accumulated amount of error or to its average, which is empirically testable. Sec.\ 11.3 shows this is not the whole story.
+%
+% For $L=1$ the crossing is at $z=-1$ (a flip, $g=2$), the start of the Ricker cascade. For $L\ge2$ the crossing roots are complex (and for odd $L$ also include $z=-1$); all $L$ roots reach the unit circle simultaneously, a degeneracy of the uniform window weights. Linear theory says nothing about what happens beyond $g=L+1$, or about large disturbances below it; both are settled numerically below.
+%
+% \subsection*{11.3 Numerics and noise}
+%
+% All runs use \texttt{src/bifurcation.py}: $T=6000$ steps, the last $1000$ kept; the initial window is $1+u$, $u\sim\text{Unif}[-k,k]$, with a \emph{kick} $k$. The numerically computed spectral radius of $P$ equals $1$ at $g=L+1$ to six decimals for $L\in\{1,2,4,8\}$, confirming the proposition.
+%
+% Long-run severity versus $g$ for $L\in\{1,4\}$, small kick $k=0.001$, at $\sigma=0$ and $\sigma=0.05$:
+%
+% \begin{center}
+% \includegraphics[width=0.95\textwidth]{../figures/bifurcation.png}
+% \end{center}
+%
+% Peak long-run severity against $g/(L+1)$ for $L\in\{1,2,4,8\}$, $\sigma=0$, after a small kick ($k=0.001$, solid) and a large kick ($k=0.5$, dashed):
+%
+% \begin{center}
+% \includegraphics[width=0.85\textwidth]{../figures/onset.png}
+% \end{center}
+%
+% \textbf{Findings.}
+% \begin{enumerate}
+% \item \emph{$L=1$: gentle onset.} The oscillation grows continuously from zero at $g=2$ (std of $\log s_t$: $0.12$, $0.25$, $0.39$ at $g/2=1.005, 1.02, 1.05$), followed by the period-doubling cascade of the Ricker map.
+% \item \emph{$L\ge2$: abrupt onset.} From a small kick the steady state holds until $g=L+1$ and then jumps straight to a finite-amplitude oscillation (peak severity $\approx2.4$ for $L=2$, $\approx11$ for $L=4$, $>100$ for $L=8$ just above threshold). The jump grows with $L$.
+% \item \emph{$L\ge2$: hysteresis.} Below $g=L+1$ a large oscillation coexists with the (linearly stable) steady state, and a large enough kick lands on it. Searching kicks $k\in\{0.1,0.5,0.9\}$ and four seeds in steps of $0.005$ in $g/(L+1)$, the lowest gain with a sustained oscillation is $0.965$ ($L=2$), $0.88$ ($L=3$), $0.79$ ($L=4$), $0.76$ ($L=6$), $0.66$ ($L=8$), $0.575$ ($L=12$) times $L+1$. These are upper bounds on the band's lower edge (a wider search could find lower ones). Consequently, once the loop oscillates, lowering the gain back just below $L+1$ does not restore the steady state.
+% \item \emph{Noise triggers the oscillation early.} With $\sigma=0.05$ and $L=4$ the oscillation appears from $g\approx4.45$ ($\approx0.89\,(L+1)$). Starting from a small kick, with five seeds per cell: at $\sigma=0.2$ all $L=8$ runs oscillate at $g/(L+1)=0.7$, while no $L=4$ run does at $0.7$ or $0.8$; at $\sigma=0.5$ all $L=4$ runs oscillate at $0.8$.
+% \end{enumerate}
+%
+% \textbf{Numerical floor.} Severity is floored at $10^{-12}$ so that $0$ is not absorbing. Well above threshold the oscillation crashes down to that floor (bottom of the $L=4$ panels), so the depth of those troughs is an artefact. The onset, the jump and the hysteresis band do not depend on it: the band edges above are identical with floors $10^{-6}$, $10^{-12}$, $10^{-30}$ and $10^{-300}$, and at the band edge the oscillation stays far above the floor.
+%
+% \textbf{Reading.} The linear threshold $g_c=L+1$ is exact but only describes small disturbances. For $L\ge2$ the effective threshold under shocks or noise is lower, and the gap widens with $L$: a longer window raises the gain needed to start oscillating from rest but lowers, relative to that, the gain at which a shock can start it, and the onset is a jump rather than a gradual drift. Whether real agent loops have a hump-shaped correction response at all is an empirical question this section does not address. We make no claim about later bifurcations under noise and do not attempt to measure a Feigenbaum constant.
+
 \end{document}

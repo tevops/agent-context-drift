@@ -2,12 +2,11 @@
 import numpy as np
 import pytest
 
-from bifurcation import spectral_radius
 from kappa_regimes import make_p, recurrence_sum
 from phase_diagram import LS, QMINS, order_param
 from fault_sweep import s_shaped, smooth, sweep, tipping
 from stop_rules import RULES, clean_length, summarize
-from model import break_count, exact_share_broken, tipping_point, hump, simulate_break_chain, simulate_hump_chain, simulate_kappa_chain, span_severity
+from model import break_count, exact_share_broken, tipping_point, simulate_break_chain, simulate_kappa_chain, span_severity
 
 
 def test_metrics_on_small_windows() -> None:
@@ -61,29 +60,6 @@ def test_paper_section5_table(q_min: float, seed: int, mean_b: float, pi0: float
     assert round(float(b.mean()), 2) == mean_b
     assert round(float((b == 0).mean()), 3) == pi0
     assert round(float((b == 7).mean()), 3) == pi_top
-
-
-@pytest.mark.parametrize("L", [1, 2, 3, 4, 8, 12])
-def test_stability_threshold_is_L_plus_1(L: int) -> None:
-    g_c = L + 1
-    assert spectral_radius(0.99 * g_c, L) < 1
-    assert spectral_radius(g_c, L) == pytest.approx(1.0, abs=1e-6)
-    assert spectral_radius(1.01 * g_c, L) > 1
-
-
-def test_hump_fixed_point_and_steady_state() -> None:
-    assert hump(1.0, 3.7) == 1.0
-    s = simulate_hump_chain(g=3.0, L=4, T=3000, init_spread=0.1)  # 3 < L+1 = 5
-    assert np.allclose(s[-100:], 1.0)
-
-
-def test_hysteresis_below_threshold() -> None:
-    """L=4, g=0.9*(L+1): small kick settles, large kick sustains an oscillation."""
-    g = 0.9 * 5
-    small = simulate_hump_chain(g, L=4, T=6000, init_spread=0.001)[-1000:]
-    large = simulate_hump_chain(g, L=4, T=6000, init_spread=0.5)[-1000:]
-    assert np.log(small).std() < 1e-3
-    assert np.log(large).std() > 0.1
 
 
 def test_self_correcting_share_at_zero() -> None:

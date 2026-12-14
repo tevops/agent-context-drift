@@ -4,41 +4,34 @@ title: "An illustrative Markov model of context drift in agent loops"
 
 # An illustrative Markov model of context drift in agent loops
 
-LLM agents get worse the longer they run, and not because API calls are slow: what matters is how many steps they take. In a 2026 study of nine models, agents that almost always solved a two-step tool-use task collapsed within sixteen steps ([Mittal, 2026](https://arxiv.org/abs/2609.01660)). Across 23,392 runs of ten models, reliability fell faster than linearly as tasks got longer ([Reliability Science Framework, 2026](https://arxiv.org/abs/2603.29231)). Agents are improving fast, with the length of task they can handle doubling roughly every 3.6 months, but success still falls off as tasks get longer ([METR, November 2026](https://x.com/METR_Evals/status/2123865030542364965)). And models make more mistakes once their own earlier mistakes are sitting in their context ([Sinha et al., ICLR 2026](https://arxiv.org/abs/2509.09677)).
+For a lot of us, llm-based tools are a part of a daily routine and while as models they are already in the realm of uninterpretable ones, still - like snake oil, every now and then a new method is rising claiming to save us from all the evil that might happen to us, and promising one more step towards autonomous task completion. Not that agents don't, they do successfully every now and then, (see [Vending-Bench, Backlund & Petersson, 2025](https://arxiv.org/abs/2502.15840)) . However, On a parallel note,  Across 23,392 runs of ten models, reliability fell faster than linearly as tasks got longer ([Reliability Science Framework, 2026](https://arxiv.org/abs/2603.29231)). While agents are improving fast, with the length of task they can handle doubling roughly every seven months, but success still falls off as tasks get longer ([Kwa et al., METR, NeurIPS 2025](https://arxiv.org/abs/2503.14499)). And models make more mistakes once their own earlier mistakes are sitting in their context ([Sinha et al., ICLR 2026](https://arxiv.org/abs/2509.09677)).
 
-*This is a deliberately tiny model of two reasons why: mistakes in the context make the next mistake more likely, and corrections can overshoot. It is also honest about what a model this small can and cannot tell us.*
+*Now, I like when things are simple, (the result of years of practicing the zen of python) and here is an illustrative modelling task exploring how exactly things can go bad. And although, I am not really good at math (and this fact doesn't prevent me from liking it), a mathematical approach seemed to be the best medium to illustrate this. Now, note that this is a deliberately tine model relying on two primary assumptions: mistakes in the context make the next mistake more likely (as they would if they were in the beginning - a bad/wrong instruction), and corrections can overshoot (one can verify this empirically by asking a non-fable model to fix a bug and getting back row.get('value', ''), a default that hides the missing key instead of fixing it). It is also honest about what a model this small can and cannot tell us.*
 
 ## In short
 
-- **Small error rates don't decide the outcome; worst-case recovery does.** An agent that slips only 5% of the time from a clean context (roughly the best frontier models' rate on [BullshitBench](https://github.com/petergpt/bullshit-benchmark)) can still spiral away for good, if its chance of recovering from a messy context falls below one half.
+- **Small error rates don't decide the outcome; worst-case recovery does.** An agent that slips only 5% of the time from a clean context (roughly the best frontier models' rate on [BullshitBench](https://github.com/petergpt/bullshit-benchmark)) can still spiral away for good,
 - **How you measure "badness" changes the story.** An unbounded score can run off to infinity; a bounded one always settles, and the only question is how bad the settled state is.
-- **Whether a longer context window helps or hurts depends on one thing: does the agent react to how many errors have piled up, or to how bad things look on average?** If it's the number, a longer window ends up more broken, because it can hold enough errors at once to make recovery hopeless. If it's the average, a longer window smooths things out.
-- **Overcorrection makes the loop oscillate.** A longer window resists small disturbances better, but a single big shock can tip it into a persistent oscillation that turning the "gain" back down doesn't fix.
+- **A longer context window is neither a cure nor a curse.** When what hurts is the share of the context that has gone wrong (one bad instruction in 100 matters less than one in 2), window length changes the outcome only a little. The worst case decides. In fixed-length contexts, accuracy falls as the share of misleading documents rises, with most of the drop in the first small fraction ([Gao, Chen & Huang, 2026](https://arxiv.org/abs/2605.10828)).
+- **An agent can get stuck broken, but only if it tolerates errors before collapsing.** Then, once outside faults push it over, it stays broken after they drop back. If errors do most of their damage early, as one 2026 study finds, it always recovers. Both cases can be told apart by a simple fault-injection sweep.
 
 This is an illustrative model with no real-agent data yet. It's meant to make these mechanisms precise enough to test, not to prove that real agents behave this way.
 
-## The setup
+## Now to the toy model ... the setup
 
-An agent keeps a **context window** holding its last **L** items. Each step it adds one new item, and the oldest one drops out (first in, first out, or "FIFO"). The new item is generated from whatever is currently in the window. Writing the window at step t as W<sub>t</sub> and the new item as X<sub>t</sub>:
+An agent keeps a **context window** holding its last L items. Each step it adds one new item, and the oldest one drops out ( "FIFO"). The new item is generated from whatever is currently in the window. Writing the window at step t as W<sub>t</sub> and the new item as X<sub>t</sub>:
 
-$$W_{t+1} = W_t[2{:}L] \,\Vert\, (X_t), \qquad X_t \sim P(\cdot \mid W_t).$$
+$$
+W_{t+1} = W_t[2{:}L] \,\Vert\, (X_t), \qquad X_t \sim P(\cdot \mid W_t)
+$$
 
-In words: drop the first item, append the new one, and the new one's distribution depends on the current window.
+In other words: drop the first item, append the new one, and the new-new one's distribution depends on the current window.
 
-To make "going wrong" measurable, the items are plain numbers and the task is simply *counting up*: `3 4 5 6` is on track, while `3 4 5 8` has skipped some numbers. The one thing this example captures is **momentum**: a messed-up window makes the next item more likely to be messed up too.
+To make "going wrong" measurable, the items are plain numbers and the task is simply *counting up*: `3 4 5 6` is on track, while `3 4 5 8` has skipped some numbers. (next token prediction). The one thing this example captures is **momentum**: a messed-up window makes the next item more likely to be messed up too.
 
 The badness score is something **we** compute from outside, like a judge reading the transcript. The model itself never sees it, just as an LLM has no internal gauge saying "my context is drifting".
 
-<details markdown="1">
-<summary>💡 Picture it: a whiteboard of sticky notes</summary>
 
-Picture a whiteboard that fits exactly **L** sticky notes. Your job is to keep counting: every minute you write the next number on a new note, and to make room you pull off the oldest one.
-
-You write each note by glancing at the board. If it reads `3 4 5 6`, writing 7 is easy. If it reads `3 4 7 8` (someone skipped 5 and 6), you're more likely to lose track too, and your wrong note then stays up for the next L minutes, confusing you further.
-
-That's the whole model. The board is the agent's context window, the notes are its steps, and glancing at the board is how an LLM writes its next step from its context. The rest of these boxes stay on this same board.
-
-</details>
 
 ## Two ways to score a window
 
@@ -48,7 +41,7 @@ Take a window of 4 numbers. When it's on track, each number is one more than the
 - **Breaks (b):** in how many places the counting jumped, however far.
 
 | Window | Missing numbers κ | Breaks b | What happened |
-|---|:-:|:-:|---|
+|---|---|---|---|
 | `3 4 5 6` | 0 | 0 | perfect |
 | `3 4 5 7` | 1 | 1 | skipped 6 |
 | `3 4 5 9` | 3 | 1 | one jump, skipping 6, 7 and 8 |
@@ -61,7 +54,9 @@ The last two rows show why the choice matters. Missing numbers treats one wild j
 
 Missing numbers, κ, counts every number skipped between the smallest and the largest item in the window:
 
-> κ = (largest − smallest) − (number of items − 1)
+$$
+\kappa = (\text{largest} - \text{smallest}) - (\text{number of items} - 1)
+$$
 
 For `3 4 5 9`: (9 − 3) − (4 − 1) = 3, the three skipped numbers 6, 7 and 8. There's no upper limit: one wild item, like the 900 in the table, makes κ huge.
 
@@ -81,127 +76,120 @@ In simulation, with p(0) = 0.95: with p<sub>min</sub> = 0.6, the window is perfe
 
 **The takeaway:** the 5% figure only describes the start. What happens in the long run is decided by how the agent behaves when things are already bad.
 
-<details markdown="1">
-<summary>💡 On the board: why the worst case decides</summary>
-
-On a clean board you write the right number 95 times out of 100. The messier the board, the more often you slip, down to some worst-case rate on a really messy board: that's **p<sub>min</sub>**.
-
-Every right note helps tidy the board, and every wrong note makes it messier. If even on the messiest board you're right more than half the time, tidying wins in the long run and the board keeps coming back to clean. If you're right less than half the time once it's messy, every slip makes the next one likelier, and the board never recovers. Your 95% on a clean board doesn't help, because the board isn't clean any more.
-
-</details>
-
 ## Score 2: number of breaks (bounded)
 
 Breaks, b, counts the places where the window jumps instead of stepping up by one, ignoring how big each jump is: `3 5 7 9` has three, `3 4 5 900` has just one. A window of L numbers has only L − 1 places between neighbours, so b can never exceed L − 1 (3, for a window of 4), however wild the numbers are.
 
-Call the chance of a good step when there are b breaks **q(b)**. Here we use q(b) = q<sub>0</sub> · decay<sup>b</sup>: every extra break multiplies the odds of a good step by "decay" (a number below 1). A decay near 1 means each break hurts only a little; a low decay means each break hurts a lot.
+What matters for the next step is the **share** of the window that is broken, b / (L − 1), not the raw count. One bad instruction among 100 is diluted by the 99 good ones; one bad instruction among 2 poisons half the prompt. So the chance of a good step slides from **q₀** on a clean window to **q<sub>min</sub>** on a fully broken one:
 
-Because b is boxed in, it can't run away. Over a long run it always settles into a stable long-run pattern, spending a predictable share of its time at each level (a *stationary distribution*). So the question changes from "does it blow up?" to "**where does it settle**: mostly clean, or mostly broken?"
+$$
+q(b) = q_0 \left(\frac{q_{\min}}{q_0}\right)^{b/(L-1)}
+$$
 
-## When errors pile up, a longer window hurts
+This mirrors Score 1: the same two numbers, how good the agent is on a clean window (q₀ = 0.95, as before, remember Bullshit Benchmark) and how good it is on a fully broken one (q<sub>min</sub>).
 
-Here is the long-run average badness, scaled from 0 (always clean) to 1 (always maximally broken), for different decay values (horizontal) and window lengths (vertical):
+q<sub>min</sub> is a probability, so it lies between 0 and q₀ and can't be infinite. No measurement pins it down yet, so it is left free and swept below. At q<sub>min</sub> = 0, a fully broken window never produces a good step again and the agent stays stuck. At q<sub>min</sub> = q₀, errors have no pull at all.
 
-![phase diagram](figures/phase_diagram.png)
+Because b is boxed in, it can't run away. Over a long run it always settles into a stable long-run pattern, spending a predictable share of its time at each level (a *stationary distribution*). So the question changes from "does it blow up?" to "**where does it settle**: mostly clean, or mostly broken?" Two examples with a window of 8 (30,000 steps each):
 
-Blue means the agent stays mostly clean in the long run, orange means it ends up mostly broken, and the black line marks where the window is half-broken on average. Read across a row: gentler decay (to the right) keeps the agent healthy. Read up a column: **at the same decay, longer windows are worse**. At decay 0.82, a 4-item window is 10% broken on average, an 8-item window 34%, and a 12-item window 84%. The reason is the worst case. A 4-item window can hold at most 3 breaks, and even then (at decay 0.82) the chance of a good step stays at 52%, above one half, so it always recovers. A 12-item window can pile up 11 breaks, which drops that chance to 11%, and from there it can't climb out. To stay healthy, longer windows need gentler decay.
+| Worst-case odds q<sub>min</sub> | Average breaks | Time fully clean | Time fully broken |
+|---|---|---|---|
+| 0.5 (mild) | 0.76 of 7 | 58% | 0.1% |
+| 0.1 (harsh) | 5.82 of 7 | 1.2% | 38% |
 
-This rests on one assumption: the odds of a good step depend on the *number* of breaks in the window. If they depended instead on the *share* of the window that's broken, the effect would be much weaker (in a quick check, 30% broken at length 4 rising only to 49% at length 16). Which one real agents follow is an open, testable question.
+Where the agent starts doesn't matter: from a perfect window or a completely broken one, it ends up in the same long-run pattern (with q<sub>min</sub> = 0.2, the second half of a 400-step run averages 3.09 breaks from a clean start and 2.97 from a broken one).
 
-<details markdown="1">
-<summary>💡 On the board: why a bigger board ends up messier</summary>
+![Breaks over time from a clean and a fully broken start, L = 8, q min = 0.2](figures/startpoint.png)
 
-A small board fits 4 notes, so it can show at most 3 jumps at once. Even with all 3 up, you still write the right number about half the time (52%), so the jumps keep scrolling off and the board recovers.
+## The worst case decides; window length matters only a little
 
-A big board fits 12 notes, so up to 11 jumps can be on display at once. Facing that, you get it right only about 1 time in 10, so new jumps arrive faster than old ones scroll off, and the board stays a mess.
+The phase diagram below shows the long-run share of the window that is broken, from 0 (always clean) to 1 (always fully broken), for different worst-case odds q<sub>min</sub> (horizontal) and window lengths (vertical). Blue means the agent stays mostly clean, orange means it ends up mostly broken, and the black line is the tipping point. Recall that q<sub>min</sub> is the chance of a good step from a fully broken window. The tipping point is the q<sub>min</sub> at which, in the long run, half of the window is broken on average. Below it, the window is on average more broken than clean. In plain terms, it is the least an agent must manage when everything has gone wrong if it is to stay mostly on track.
 
-The small board isn't better at preventing mistakes. It just can't hold enough of them at once to make things hopeless.
+![Phase diagram: long-run share broken by q min and window length](figures/phase_diagram.png)
 
-</details>
+How to read it: going left to right (raising q<sub>min</sub>), the colour changes from orange to blue. Going bottom to top (a longer window), it barely changes.
 
-Where the agent starts doesn't matter. From a perfect window or a completely broken one, it ends up in the same long-run pattern:
+In numbers: the tipping point is q<sub>min</sub> ≈ 0.14 for a 4-item window and q<sub>min</sub> ≈ 0.26 for a 32-item one.
 
-![start point independence](figures/startpoint.png)
+The tipping point can be calculated. In a long window, the share broken f settles where each new step is broken as often as the window already is: f = 1 − q(f), where 1 − q(f) is the chance that the next step is broken when a share f of the window already is. Setting f = ½ gives it:
 
-## Extension: overcorrection makes the loop oscillate
+$$
+q_{\min}^{*} = \frac{1}{4\,q_0} \approx 0.263 \quad (q_0 = 0.95)
+$$
 
-So far, recovery always pushes toward clean. Real agents can also **overcorrect**: edit, revert, re-edit. A little damage provokes a fix bigger than needed, while a badly broken window gets thrown away and restarted rather than patched. Plotted against "how damaged the window is", the response rises and then falls: a hump. The FIFO window adds a delay, because the agent responds to the average of its last L steps, not just the latest one.
+Shorter windows have no formula. Instead, the tipping point is computed exactly by tracking the probability of every possible pattern of breaks in the window (a Markov chain over those patterns):
 
-<details markdown="1">
-<summary>💡 On the board: how overcorrecting makes it swing</summary>
+| Window length L | 2 | 3 | 4 | 6 | 8 | 12 | → ∞ |
+|---|---|---|---|---|---|---|---|
+| Tipping point (q<sub>min</sub>) | 0.050 | 0.107 | 0.144 | 0.185 | 0.206 | 0.227 | 0.263 |
 
-Now change your habit. Instead of just carrying on from the board, you correct it: if the board looks worse than normal, your next note pushes hard the other way. You judge by the whole board, not just the last note.
+## Extension: can an agent get stuck in the broken state?
 
-Correct gently and the board settles. Correct too hard (a high gain g) and you overshoot, so now the board looks off the *other* way, so your next note overshoots back… The board starts swinging, and it's your own corrections doing it.
+Sinha et al. measure self-conditioning by planting errors in a model's history at a chosen rate and checking how often it errs afterwards. Run as a sweep, the same experiment tests whether the loop has memory:
 
-Judging by the whole board rather than the last note smooths out small wobbles, which is why a bigger board can at first handle harder corrections.
+1. Inject outside faults at a rate x: on each step, with probability x, the item is wrong whatever the agent does (as when a tool returns garbage).
+1. On the other steps, measure the agent's own error rate once it has settled.
+1. Raise x step by step, then lower it again, keeping the window as it is between steps.
 
-</details>
+If the two sweeps trace the same curve, the loop has no memory: take the faults away and the agent recovers. If they split into a loop, it has memory: once pushed into the broken state, the agent stays there until the faults fall well below the level that broke it. That is *hysteresis*.
 
-To model this, give each item a continuous severity s (still measured from outside), and let the next item depend on the window's average severity m:
+Both axes are things you can set or measure on a real agent, and nothing else needs to be assumed. Whether the loop appears depends only on the **shape** of the assumption: how the chance of a good step falls as the window fills with errors. The two shapes below share the same best case (95% on a clean window) and the same worst case (30% on a fully broken one).
 
-$$s_{t+1} = m_t\, e^{\,g(1-m_t)}\,\eta_t, \qquad m_t = \frac{1}{L}\sum_{i=0}^{L-1} s_{t-i}.$$
+![Fault-rate sweep: smooth slide gives one curve, S-shaped response gives a hysteresis loop](figures/fault_sweep.png)
 
-Here **g** is the correction gain (how hard the agent overcorrects), and η is a small random factor of size σ that averages to 1. There's a steady state at s = 1 for every g. The question is whether it holds. The paper (Sec. 11) proves:
+- **Smooth slide** (panel B, the shape used in Score 2): the two sweeps coincide. The agent's errors rise steadily with the fault rate and fall back the same way.
+- **S-shaped** (panel C): the agent shrugs off errors until about half its window is broken, then gives way. In a 120-item window it tips into the broken state at about 24% faults, but on the way down it recovers only at about 18%. In between, its state depends on its history. With a harsher worst case (5% instead of 30%), it never recovers, even with the faults switched off.
 
-> **The steady state survives small disturbances exactly when g < L + 1.**
+The grey points are the average calculation: the error rates where the share broken in the window reproduces itself. It gives a simple rule for when a loop is possible. If the chance of a good step drops fastest at the very first errors, as in the smooth slide, there is only ever one settled state and no loop. A loop needs the opposite shape: tolerance at first, then collapse. Gao, Chen & Huang (2026) report the first kind, with most of the damage done by the first small share of misleading documents, which would predict no loop.
 
-There's an intuitive reason. At the threshold, the pattern that takes over repeats every L + 1 steps. That's the one rhythm a window of L items can never see a full cycle of: any L consecutive values add up to exactly minus the one left out. The window's averaging can't cancel it out, so a gain of L + 1 is enough to keep it going.
+The loop also needs a long window. In a short window, a chance run of good or bad steps knocks the agent from one state to the other, so the memory washes out:
 
-<details markdown="1">
-<summary>💡 Why exactly L + 1? A worked example</summary>
+| Window length | Recovers on the way down at | Largest gap between the sweeps |
+|---|---|---|
+| 30 | 22% faults (same as tipping) | 0.16 |
+| 60 | 20% | 0.19 |
+| 120 | 18% | 0.45 |
 
-Take a board of 2 notes, and suppose how far off each note is follows a repeating rhythm: **+1, +1, −2, +1, +1, −2, …** Over each cycle of 3 notes it adds up to zero.
+Caveat: the S-curve's midpoint (half broken) and steepness are chosen for illustration, so the 24% and 18% are not predictions. The two rules are general: a loop needs tolerance-then-collapse, and a long window. The test on real agents is Sinha et al.'s own setup run in both directions: plant errors at rising rates, then falling ones, and compare.
 
-Now look at any 2 neighbouring notes: (+1, +1) adds to +2, (+1, −2) adds to −1, (−2, +1) adds to −1. Each time, that's exactly minus the note that comes next. So the board always shows the opposite of what's coming. An overcorrecting writer pushes against what the board shows, and with a gain of exactly 3 (= L + 1), that push writes the next beat of the rhythm perfectly. The rhythm feeds itself.
+## Finite tasks: when does the agent stop?
 
-With a board of L notes, the same thing works for a rhythm of L + 1 notes. Hence the threshold g = L + 1.
+Everything above is a long-run limit: the agent never stops. Real tasks end. An LLM stops by producing an end token, which depends on its context like any other token, so the stop belongs in the model as a rule on what has been written. Here a run starts at 3 and stops once the agent has written enough items from a stop set. An item counts however it was reached, because the agent can't tell a skip from a step. Each rule takes about 50 steps on a perfect run, and the budget is 1,000 steps (window of 8, 1,000 runs per point).
 
-</details>
+| Stop rule | Perfect run | Mimics |
+|---|---|---|
+| 15 primes | 51 steps | stop items that slowly thin out |
+| 5 powers of two | 62 steps | stop items that quickly become rare |
+| 5 multiples of 10 | 48 steps | stop items spread evenly (baseline) |
+| reach 50 | 48 steps | any big enough number counts as done, so a skip looks like progress |
+| reach 50, last 3 in order | 48 steps | the same, plus a check that only a coherent ending may stop |
 
-So against *small* disturbances, a longer window tolerates more overcorrection. That looks like it contradicts the earlier section, where a longer window was the weak spot, but the two parts make one different assumption:
+![Stop rules: run length, runs that never stop, runs that stop clean, against q min](figures/stop_rules.png)
 
-- **Earlier**, the odds of a good step depend on the **number** of errors in the window. A bigger window can hold more errors, so it can hold more harm.
-- **Here**, the agent reacts to the **average** of the window. A bigger window dilutes any single swing.
+With harsh worst-case odds (q<sub>min</sub> = 0.05):
 
-That one choice flips the direction. (Earlier we saw the same thing from the other side: make the first model react to the *share* of errors instead of their number, and "longer is worse" mostly disappears.) So whether a longer window helps or hurts depends on whether an agent reacts to **how much junk has piled up** or to **how bad things look on average**, which is something to measure on real agents.
+- **Powers of two make tasks endless.** The median run is 5.3 times as long as a perfect one, and 41% never stop within the budget: a run that drifts past a power of two has to reach the next one, twice as far away.
+- **"Reach 50" makes tasks short.** The median run takes 0.6 of a perfect run, because every skip counts as progress. The agent finishes early by skipping work.
+- **The check costs time but buys little.** Requiring the last 3 items to be in order makes harsh runs 2.8 times as long, yet they stop on a clean window no more often (9%), because older breaks are still in the window.
+- **Evenly spread stop items are neutral** (multiples of 10: 1.0 times), and primes thin out too slowly over 50 steps to matter (1.1 times).
 
-And even here, the extra tolerance is only half the story:
-
-![bifurcation diagram](figures/bifurcation.png)
-
-With a one-item window (L = 1, left), it's the textbook picture: at g = 2 the steady state splits gently into an up-down oscillation, which then keeps splitting into more complex ones. With a 4-item window (right), it's different. With no noise (top), nothing happens until exactly g = 5, and then the loop jumps straight into a large oscillation. With just 5% noise (bottom), the jump comes early, at about g = 4.45.
-
-![onset of oscillation](figures/onset.png)
-
-The reason is **hysteresis**: below the threshold, the calm state and a large oscillation both exist, and which one you get depends on history. Small disturbances die out (solid lines), but a big enough shock (dashed lines) tips the loop into the oscillation, and it stays there. The range where both are possible widens with window length: an oscillation can be sustained from about 0.97 × (L + 1) for L = 2, 0.79 × for L = 4, 0.66 × for L = 8, and 0.58 × for L = 12.
-
-<details markdown="1">
-<summary>💡 On the board: why easing off doesn't stop the swinging</summary>
-
-Once the board is swinging, it's full of notes from the swing itself, and those keep provoking more overcorrection. Easing off a little isn't enough to break the cycle. You have to ease off a lot, or wipe the board and start fresh.
-
-That's hysteresis: whether the board is calm or swinging depends on its history, not just on how hard you're correcting right now. A bigger board shrugs off small slips better, but once it's swinging, it keeps swinging over a wider range of settings.
-
-</details>
-
-So in this model, a longer window is a mixed blessing. It takes more overcorrection to start oscillating from calm, but relatively less to keep an oscillation going once a shock has started one. The onset is a sudden jump, not a gradual drift, and once the loop is oscillating, easing the gain back to just below the threshold doesn't stop it.
-
-Caveats: at high gain the low points of the oscillation hit a tiny floor (10⁻¹²) used to keep severity positive, so how deep they go is an artefact (the threshold and the hysteresis range don't depend on it). The hysteresis range comes from a finite search and could extend further. We make no claims about the more complex behaviour under noise. The hump shape itself is an assumption, not a measurement.
+The stop rule changes how long a task takes, from 0.6 to 5 times, but not how often a finished run can be trusted. In every rule, the share of runs that stop on a clean window rises from about 10% to about 70% as q<sub>min</sub> goes from 0.05 to 0.95. It is set by the worst-case odds, as in the long-run results. Even at the best odds it stays near 70%, because a 5% slip rate leaves a break somewhere in an 8-item window about 30% of the time.
 
 ## How this might map to real agents
 
-The general shape matches what has been documented as **context rot**: across 18 models, output quality becomes less reliable as input gets longer, even on simple tasks and well before the window is full ([Hong, Troynikov & Huber, Chroma, 2025](https://research.trychroma.com/context-rot)). Models also make worse use of information placed in the middle of long inputs ([Liu et al., 2024, "Lost in the Middle"](https://arxiv.org/abs/2307.03172)), a plausible reason why recovery gets harder as the window fills with junk. Those two studies vary how long the input is, not how much of the agent's *own* bad output has piled up. The most direct evidence is [Sinha et al. (ICLR 2026)](https://arxiv.org/abs/2509.09677): models become more likely to make mistakes when their context contains their own earlier errors, an effect they call *self-conditioning*, and it does not go away with bigger models (models that reason before answering are affected less). That is exactly the momentum this model assumes. What their data doesn't yet tell us is the *shape* of the effect: whether it depends on the number of errors or their share, and whether it ever drops below the one-half threshold.
+The general shape matches what has been documented as **context rot**: across 18 models, output quality becomes less reliable as input gets longer, even on simple tasks and well before the window is full ([Hong, Troynikov & Huber, Chroma, 2025](https://research.trychroma.com/context-rot)). Models also make worse use of information placed in the middle of long inputs ([Liu et al., 2024, "Lost in the Middle"](https://arxiv.org/abs/2307.03172)), a plausible reason why recovery gets harder as the window fills with junk. Those two studies vary how long the input is, not how much of the agent's *own* bad output has piled up.
+
+The most direct evidence is [Sinha et al. (ICLR 2026)](https://arxiv.org/abs/2509.09677): models become more likely to make mistakes when their context contains their own earlier errors, an effect they call *self-conditioning*, and it does not go away with bigger models (models that reason before answering are affected less). That is exactly the momentum this model assumes. What their data doesn't yet tell us is the *shape* of the effect: how the odds of a good step fall as the share of errors grows, and how low they get when the context is mostly errors (q<sub>min</sub>).
 
 <details markdown="1">
-<summary>💡 What would this mean for people building agents?</summary>
+<summary>What would this mean for people building agents?</summary>
 
 For an agent that runs for hours, **if** this model captures something real (still untested), it would suggest:
 
 - **Measure how your agent behaves once it's already off track**, not just its average error rate. The worst-case recovery decides the long run.
-- **Bigger context isn't automatically safer.** A longer window can hold enough junk at once to make recovery hopeless.
-- **After a big mistake, wipe the board:** restart with a fresh context instead of easing off. In the oscillating regime, softening the corrections a little doesn't bring it back.
-- **Be wary of aggressive self-correction loops.** Correcting harder than the situation needs is exactly what produces the swings.
+- **A bigger context window is not the fix.** It neither saves nor dooms you; what matters is how the agent copes when much of its context has gone wrong.
+- **After a big mistake, start fresh:** restart with a fresh context. If the agent has the kind of memory described above, removing the cause of the errors is not enough to bring it back.
+- **Test your agent in both directions.** Inject faults at rising, then falling rates; if errors stay high on the way down, the agent has memory of past failures.
 
 These are hypotheses to test on real agents, not established advice.
 
@@ -210,9 +198,11 @@ These are hypotheses to test on real agents, not established advice.
 ## What the model leaves out
 
 1. **Kinds of mistake.** Real agent errors (wrong tool, wrong file) are categories, not distances; "how big is the gap" doesn't apply.
-2. **The outside world.** Agents' actions change things, sometimes irreversibly, whether or not the transcript looks coherent.
-3. **System design.** A common fix in practice is to hand subtasks to sub-agents with fresh contexts, which resets badness instead of recovering from it; one window can't represent that.
-4. **Choosing between actions.** Picking the wrong tool is a choice among options, not a draw from an ordered list.
+1. **Mistakes that poison everything.** Some errors (a wrong fact the whole task depends on) do damage regardless of how diluted they are. The model treats all errors alike and lets the share decide.
+1. **The outside world.** Agents' actions change things, sometimes irreversibly, whether or not the transcript looks coherent.
+1. **System design.** A common fix in practice is to hand subtasks to sub-agents with fresh contexts, which resets badness instead of recovering from it; one window can't represent that.
+1. **Choosing between actions.** Picking the wrong tool is a choice among options, not a draw from an ordered list.
+1. **When the task ends.** The stop rules above end a run on what was written, never on the agent's own sense that it is done. A stop token whose chance rises as the window gets messier would add premature stops, and is not modelled.
 
 Two other mechanisms are left out on purpose and kept separate from recovery: **pushback** (the model stopping because the premise is broken, which would end the run) and **grounding** (outside checks such as tool results, which correct errors from outside the loop with their own reliability).
 
@@ -223,13 +213,15 @@ The core problem is old. In imitation learning, small per-step error rates are k
 Markov chains have also been used around hallucination, in two different ways:
 
 - **As a decoding tool**, not a model of how things evolve: [Wu et al. (2024)](https://arxiv.org/abs/2410.20340) use one to estimate how much each context token matters, and use that to reduce hallucination while generating.
-- **As a model of errors spreading**: [Singh & Pawar (2026)](https://arxiv.org/abs/2608.14588) track a hallucination through a multi-agent pipeline as a four-state chain with measured escape rates at each handoff, and [Jamshidi et al. (2026)](https://arxiv.org/abs/2606.07937) model hallucination across a chain of agents as a random process that can grow, shrink or recover.
+- **As a model of errors spreading between agents**: [Singh & Pawar (2026)](https://arxiv.org/abs/2608.14588) track a hallucination through a multi-agent pipeline as a four-state chain with measured escape rates at each handoff, and [Jamshidi et al. (2026)](https://arxiv.org/abs/2606.07937) model hallucination across a chain of agents as a random process that can grow, shrink or recover. This model instead looks at errors feeding on themselves *within* one agent's sliding window.
 
-The closest measurements of long-run decay are [Mittal (2026)](https://arxiv.org/abs/2609.01660), who fit agent success with a fixed per-step reliability, so success shrinks geometrically with the number of steps. This model asks what happens when per-step reliability is *not* fixed but drops as errors pile up, which predicts decay faster than geometric, consistent with the faster-than-linear decline reported by the 2026 reliability study above. The closest empirical work on the mechanism is [Sinha et al. (ICLR 2026)](https://arxiv.org/abs/2509.09677), who measured self-conditioning directly (see above); this model can be read as asking what their effect implies over a long run. Among models, the closest are the last two above. Both model errors passing *between* agents; this model looks at errors feeding on themselves *within* one agent's sliding window. What may be less covered:
+On measurement, the best-known evidence comes from METR ([Kwa et al., NeurIPS 2025](https://arxiv.org/abs/2503.14499)): across models released since 2019, the chance of success falls steadily as tasks get longer, and the task length at which a model succeeds half the time has doubled about every seven months. [Laban et al. (ICLR 2026)](https://arxiv.org/abs/2505.06120) ran over 200,000 simulated conversations and found performance 39% lower when a task is given over several turns rather than all at once. Once a model takes a wrong turn, it rarely recovers, which is the no-recovery regime this model describes. This model asks what happens when per-step reliability is *not* fixed but drops as errors pile up, which predicts decay faster than geometric, consistent with the faster-than-linear decline in the 2026 reliability study. [Sinha et al. (ICLR 2026)](https://arxiv.org/abs/2509.09677) measured that drop directly; this model asks what it implies over a long run.
+
+What may be less covered:
 
 - showing that a bounded vs an unbounded badness score changes the qualitative behaviour;
-- the decay-vs-window-length boundary, and the finding that whether a longer window helps or hurts hinges on whether errors act through their number or their average;
-- the exact overcorrection threshold g = L + 1, and the hysteresis below it that widens with window length;
+- showing that when errors act through their share of the context, the worst-case odds decide the outcome and window length matters only a little;
+- a fault-injection sweep, with only measurable axes, that tests whether an agent can get stuck broken, and the two conditions for it (tolerance then collapse, and a long window);
 - keeping recovery, pushback and grounding as three separate mechanisms.
 
 None of this counts as a contribution until it's tested on real agents: replace the synthetic score with a measured one on real transcripts, and check whether real recovery curves look like the ones assumed here.
@@ -238,12 +230,13 @@ None of this counts as a contribution until it's tested on real agents: replace 
 
 ```bash
 pip install -r requirements.txt -r requirements-dev.txt
-pytest          # checks the main numbers quoted on this page
+pytest            # checks the main numbers quoted on this page
 cd src
 python kappa_regimes.py
 python startpoint.py
 python phase_diagram.py
-python bifurcation.py
+python fault_sweep.py
+python stop_rules.py
 ```
 
-Full derivations and proofs are in [`paper/model.pdf`](https://github.com/tevops/agent-context-drift/blob/main/paper/model.pdf).
+Full derivations and proofs are in the paper: [paper/model.pdf](https://github.com/tevops/agent-context-drift/blob/main/paper/model.pdf).

@@ -5,7 +5,6 @@ A "correct" draw extends the window by +1 past its max (no new break);
 an "incorrect" draw jumps further, creating a break.
 """
 import math
-from collections import deque
 from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Literal
@@ -172,46 +171,4 @@ def simulate_kappa_chain(
     for t in range(T):
         out[t] = kappa
         kappa = max(kappa - 1, 0) if rng.random() < p_func(kappa) else kappa + 1
-    return out
-
-
-# --- Bifurcation extension: hump-shaped correction with window-mean feedback ---
-
-TINY = 1e-12  # floor that keeps severity strictly positive (avoids an absorbing 0)
-
-
-def hump(m: float, g: float) -> float:
-    """Hump-shaped (Ricker) correction response with gain g; fixed point m = 1.
-
-    Rises for small window severity m (overcorrection amplifies errors), falls
-    for large m (a badly broken window is abandoned and restarted).
-    """
-    return m * math.exp(g * (1.0 - m))
-
-
-def simulate_hump_chain(
-    g: float,
-    L: int = 4,
-    T: int = 6000,
-    sigma: float = 0.0,
-    seed: int = 0,
-    init_spread: float = 0.1,
-) -> FloatArray:
-    """s_{t+1} = hump(mean of last L severities, g) * lognormal noise(sigma).
-
-    The FIFO window acts as the delay line. The steady state s* = 1 loses
-    stability at g = L + 1 (see paper Sec. 11). The noise factor has mean 1;
-    sigma = 0 gives the deterministic map.
-    """
-    rng = np.random.default_rng(seed)
-    start = 1.0 + init_spread * rng.uniform(-1.0, 1.0, size=L)
-    window: deque[float] = deque(start.tolist(), maxlen=L)
-    out = np.empty(T, dtype=np.float64)
-    for t in range(T):
-        s = hump(sum(window) / L, g)
-        if sigma > 0:
-            s *= math.exp(sigma * rng.standard_normal() - sigma**2 / 2)
-        s = max(s, TINY)
-        window.append(s)
-        out[t] = s
     return out

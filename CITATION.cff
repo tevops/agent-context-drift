@@ -9,12 +9,12 @@ url: "https://tevops.github.io/agent-context-drift"
 abstract: >-
   An illustrative stochastic model of context drift in LLM agent loops: a FIFO window,
   a pattern-completion process whose odds of a good draw fall as the window
-  degrades, bounded and unbounded severity metrics, a (decay, L) phase
-  boundary, and an overcorrection extension with a stability threshold at
-  g = L + 1 and hysteresis below it.
+  degrades, bounded and unbounded severity metrics, a (worst-case odds, L)
+  phase diagram with exact tipping points, a fault-injection sweep that tests
+  when an agent can get stuck broken, and stop rules for finite tasks.
 keywords:
   - context drift
   - context rot
   - LLM agents
   - Markov chains
-  - bifurcation
+  - hysteresis

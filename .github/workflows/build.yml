@@ -40,7 +40,6 @@ jobs:
           python kappa_regimes.py
           python startpoint.py
           python phase_diagram.py
-          python bifurcation.py
           python fault_sweep.py
           python stop_rules.py
 
